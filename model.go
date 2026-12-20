@@ -50,25 +50,27 @@ func fmtDesc(dateStr string, tags []string) string {
 }
 
 type model struct {
-	list     list.Model
-	viewport viewport.Model
-	renderer *glamour.TermRenderer
-	width    int
-	height   int
-	focus    int
-	content  string
-	form     *huh.Form
-	ready    bool
-	cmdLog   viewport.Model
-	lines    []string
-	done     bool
-	sub      chan string
-	keys     KeyMap
-	help     help.Model
+	list          list.Model
+	viewport      viewport.Model
+	renderer      *glamour.TermRenderer
+	width         int
+	height        int
+	focus         int
+	content       string
+	form          *huh.Form
+	ready         bool
+	cmdLog        viewport.Model
+	lines         []string
+	done          bool
+	sub           chan string
+	keys          KeyMap
+	help          help.Model
+	languages     []utils.Language
+	languageIndex int
 }
 
-func fetchItems() []list.Item {
-	posts, _ := commands.ListHugoPosts()
+func fetchItems(contentDir string) []list.Item {
+	posts, _ := commands.ListHugoPosts(contentDir)
 	items := make([]list.Item, len(posts))
 	for i, p := range posts {
 		items[i] = item{title: p.Title, date: p.Date, tags: p.Tags, content: p.Content, path: p.Path}
@@ -87,9 +89,9 @@ func fetchItems() []list.Item {
 	return items
 }
 
-func setupList(items []list.Item, width int, heigth int) list.Model {
+func setupList(items []list.Item, width int, heigth int, title string) list.Model {
 	l := list.New(items, list.NewDefaultDelegate(), width, heigth)
-	l.Title = "All Posts"
+	l.Title = title
 	l.SetShowHelp(false)
 	return l
 }
@@ -98,8 +100,19 @@ func mainModel() (*model, error) {
 	// Pick all posts via hugo cli
 	sub := make(chan string)
 
-	items := fetchItems()
-	l := setupList(items, 10, 20)
+	languages, err := utils.DetectLanguages()
+	if err != nil {
+		return nil, fmt.Errorf("detect Hugo languages: %w", err)
+	}
+	languageIndex := 0
+	for i, language := range languages {
+		if language.Default {
+			languageIndex = i
+			break
+		}
+	}
+	items := fetchItems(languages[languageIndex].ContentDir)
+	l := setupList(items, 10, 20, languageListTitle(languages[languageIndex], languageIndex, len(languages)))
 
 	const width = 90 // Configure viewport for markdown rendering for Glamour
 	vp := viewport.New(width, 20)
@@ -121,12 +134,14 @@ func mainModel() (*model, error) {
 		PaddingRight(2) // slightly more for full view
 
 	return &model{
-		list:     l,
-		viewport: vp,
-		form:     form,
-		sub:      sub,
-		keys:     Keys,
-		help:     help,
+		list:          l,
+		viewport:      vp,
+		form:          form,
+		sub:           sub,
+		keys:          Keys,
+		help:          help,
+		languages:     languages,
+		languageIndex: languageIndex,
 	}, nil
 }
 
@@ -248,6 +263,8 @@ func mainViewKeybindings(m *model, msg *tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case key.Matches(msg, m.keys.WordWrap):
 		m.updateRenderer()
+	case key.Matches(msg, m.keys.Language):
+		m.switchLanguage()
 	case key.Matches(msg, m.keys.Preview):
 		// TODO: refactor to own functions
 		m.sub <- "Starting Hugo preview server..."
@@ -267,6 +284,37 @@ func mainViewKeybindings(m *model, msg *tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func languageListTitle(language utils.Language, index, total int) string {
+	if total <= 1 {
+		return fmt.Sprintf("All Posts · %s", language.Label)
+	}
+	return fmt.Sprintf("All Posts · %s [%s] (%d/%d)", language.Label, language.Code, index+1, total)
+}
+
+func (m *model) selectedLanguage() utils.Language {
+	return m.languages[m.languageIndex]
+}
+
+func (m *model) switchLanguage() {
+	if len(m.languages) < 2 {
+		return
+	}
+	m.languageIndex = (m.languageIndex + 1) % len(m.languages)
+	m.refreshList()
+	m.renderSelected()
+}
+
+func (m *model) articleContentDir() string {
+	contentDir := m.selectedLanguage().ContentDir
+	for _, section := range []string{"posts", "blog"} {
+		dir := filepath.Join(contentDir, section)
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return dir
+		}
+	}
+	return filepath.Join(contentDir, "posts")
+}
+
 func (m *model) deletePost() {
 	expiryDate := time.Now().Format(time.RFC3339)
 	err := utils.ModifyExpiryDate(m.list.SelectedItem().(item).path, expiryDate)
@@ -280,7 +328,7 @@ func (m *model) deletePost() {
 
 func (m *model) renderSelected() {
 	sel := m.list.SelectedItem()
-	if sel == nil {
+	if sel == nil || m.renderer == nil {
 		return
 	}
 	item := sel.(item)

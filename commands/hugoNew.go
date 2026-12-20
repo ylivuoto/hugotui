@@ -15,10 +15,10 @@ import (
 var hugoProcess *os.Process
 
 // CreateArticle implements 'hugo new content'
-func CreateArticle(title string, tags []string) ([]byte, error) {
+func CreateArticle(title string, tags []string, contentDir string) ([]byte, error) {
 	// Run Hugo command
 	filename := slug.Make(title) + ".md"
-	filepath := path.Join("content", "posts", filename)
+	filepath := path.Join(contentDir, filename)
 	out, err := Execute("hugo", "new", "content", filepath)
 
 	if len(tags) > 0 {

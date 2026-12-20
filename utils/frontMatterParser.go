@@ -7,13 +7,6 @@ import (
 	"github.com/adrg/frontmatter"
 )
 
-// Struct that works for both TOML and YAML
-var matter struct {
-	Title string   `yaml:"title"`
-	Tags  []string `yaml:"tags"`
-	Date  string   `yaml:"date"`
-}
-
 type Matter struct {
 	Title string   `yaml:"title"`
 	Tags  []string `yaml:"tags"`
@@ -21,6 +14,7 @@ type Matter struct {
 }
 
 func ParseFrontMatter(content string) (Matter, string) {
+	matter := Matter{}
 	rest, err := frontmatter.Parse(strings.NewReader(content), &matter)
 	if err != nil {
 		println("Error parsing front matter:", err.Error())
@@ -35,5 +29,5 @@ func ParseFrontMatter(content string) (Matter, string) {
 	// {Name:frontmatter Tags:[go yaml json toml]}
 	// rest of the content
 	//
-	return Matter(matter), string(rest)
+	return matter, string(rest)
 }

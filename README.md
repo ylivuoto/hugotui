@@ -57,5 +57,6 @@ Key bindings:
 - n - New content and open in editor
 - e - Edit content
 - o - Open content in editor
+- g - Switch between languages configured under `[languages.*]`; content is filtered by each language's `contentDir`
 - p - Preview site. PLEASE NOTE: This will run `hugo server` command in the background, and you have to manually kill it.
 - P - Publish site over SCP. Builds Hugo site and copies the public folder to the remote server using SCP.

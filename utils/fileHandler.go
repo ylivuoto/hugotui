@@ -103,9 +103,9 @@ func getPostLines(filepath string) []string {
 	return lines
 }
 
-// ModifyFilePath renames the file based on the new title and moves it to the posts directory.
+// ModifyFilePath renames the file while preserving its language and section directory.
 func ModifyFilePath(filepath string, title string) error {
 	filename := slug.Make(title) + ".md"
-	newPath := path.Join("content", "posts", filename)
+	newPath := path.Join(path.Dir(filepath), filename)
 	return os.Rename(filepath, newPath)
 }

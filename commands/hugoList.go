@@ -21,7 +21,7 @@ type Post struct {
 }
 
 // ListHugoPosts implement 'hugo list all' and parse CSV output
-func ListHugoPosts() ([]Post, error) {
+func ListHugoPosts(contentDir string) ([]Post, error) {
 	// Run Hugo command
 	cmd := exec.Command("hugo", "list", "all")
 	out, err := cmd.Output()
@@ -41,23 +41,28 @@ func ListHugoPosts() ([]Post, error) {
 		return nil, nil // no data
 	}
 
-	// Parse each record
-	// TODO: refactor name everywhere, article?
-	numPosts := len(records) - 1
-	posts := make([]Post, numPosts)
+	// Parse each record and keep only the selected language directory.
+	posts := make([]Post, 0, len(records)-1)
+	cleanContentDir := filepath.Clean(contentDir)
+	for _, row := range records[1:] {
+		if len(row) < 4 {
+			continue
+		}
+		cleanPath := filepath.Clean(row[0])
+		if contentDir != "" && cleanPath != cleanContentDir && !strings.HasPrefix(cleanPath, cleanContentDir+string(filepath.Separator)) {
+			continue
+		}
 
-	for i, row := range records[1:] {
 		p := Post{}
-		content, _ := utils.ReadFileAsString(filepath.Join(cmd.Dir, row[0]))
+		content, _ := utils.ReadFileAsString(cleanPath)
 		matter, body := utils.ParseFrontMatter(content)
-		fmt.Println("Front matter: ", matter)
 		p.Tags = append([]string(nil), matter.Tags...)
 		p.Content = body
-		p.Path = row[0]
+		p.Path = cleanPath
 		p.Slug = row[1]
 		p.Title = strings.Trim(row[2], `"`)
 		p.Date = row[3]
-		posts[i] = p
+		posts = append(posts, p)
 	}
 
 	return posts, nil

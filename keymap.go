@@ -22,6 +22,7 @@ type KeyMap struct {
 	Preview     key.Binding
 	Push        key.Binding
 	StopPreview key.Binding
+	Language    key.Binding
 
 	// Common
 	Help     key.Binding
@@ -39,9 +40,9 @@ func (k KeyMap) ShortHelp() []key.Binding {
 // key.Map interface.
 func (k KeyMap) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{k.Up, k.Down, k.Left, k.Right},                                            // first column
-		{k.Edit, k.Delete, k.New, k.Open, k.Tab, k.Preview, k.StopPreview, k.Push}, // second column
-		{k.Help, k.Quit, k.WordWrap},                                               // third column
+		{k.Up, k.Down, k.Left, k.Right}, // first column
+		{k.Edit, k.Delete, k.New, k.Open, k.Tab, k.Language, k.Preview, k.StopPreview, k.Push}, // second column
+		{k.Help, k.Quit, k.WordWrap}, // third column
 	}
 }
 
@@ -93,6 +94,10 @@ var Keys = KeyMap{
 	StopPreview: key.NewBinding(
 		key.WithKeys("s"),
 		key.WithHelp("s", "stop preview"),
+	),
+	Language: key.NewBinding(
+		key.WithKeys("g"),
+		key.WithHelp("g", "switch language"),
 	),
 	Help: key.NewBinding(
 		key.WithKeys("?"),

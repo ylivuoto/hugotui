@@ -46,7 +46,7 @@ func (m *model) handleCreateArticle() string {
 		heading := m.form.GetString("heading")
 		tags := m.form.Get("tags").([]string)
 
-		commands.CreateArticle(heading, tags)
+		commands.CreateArticle(heading, tags, m.articleContentDir())
 		m.refreshList()
 		m.focus = 0
 		m.form = newCreateForm([]string{""})
@@ -89,8 +89,9 @@ func (m *model) handleEditArticle() string {
 }
 
 func (m *model) refreshList() {
-	items := fetchItems()
-	list := setupList(items, m.list.Width(), m.list.Height())
+	language := m.selectedLanguage()
+	items := fetchItems(language.ContentDir)
+	list := setupList(items, m.list.Width(), m.list.Height(), languageListTitle(language, m.languageIndex, len(m.languages)))
 	m.list = list
 }
 
